@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<!-- ブロックねこ迷路 / MIT License / Copyright (c) 2026 TAMON-tm2 -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ブロックねこ迷路</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="命令ブロックを並べて旗を押し、オレンジ色のネコを迷路のゴールの星へ導くミニゲーム。">
+<style>
+:root{--bg:#f3f6ff;--card:#fff;--ink:#27304a;--mut:#6b7392;--line:#dfe5f5;--move:#3d8bfd;--turn:#8b5cf6;--loop:#f59e0b;--cond:#facc15;--ok:#16a34a;--ng:#e11d48}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic","Meiryo",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+#app{max-width:640px;margin:0 auto;padding:8px 10px 18px}
+h1{font-size:18px;margin:2px 2px 8px;letter-spacing:.06em;display:flex;align-items:center;gap:6px}
+h1 svg{width:26px;height:26px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px;box-shadow:0 3px 0 #e3e8f6}
+.info{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:13px;margin-bottom:8px}
+.info span{background:#eef2ff;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.info b{font-size:15px}
+#stageWrap{position:relative;border-radius:12px;overflow:hidden;background:#fffbea}
+#stage{display:block;width:100%;height:auto;touch-action:manipulation}
+.ctrl{display:flex;gap:8px;margin-top:8px}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;cursor:pointer;touch-action:manipulation;color:inherit}
+button:disabled{opacity:.45;cursor:default}
+#flag{flex:2;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px;font-size:17px;background:#22c55e;color:#fff;box-shadow:0 4px 0 #15803d}
+#flag svg{width:26px;height:26px}
+#reset{flex:1;padding:11px;font-size:15px;background:#eef2ff;box-shadow:0 4px 0 #c7d0ee}
+#flag:active:not(:disabled),#reset:active{transform:translateY(2px);box-shadow:none}
+h2{font-size:14px;margin:2px 2px 6px;color:var(--mut)}
+.palette{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:10px}
+.blk{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:44px;width:100%;text-align:left;padding:10px 12px 10px 14px;font-size:15px;line-height:1.3;border-radius:10px;color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.blk::before{content:"";position:absolute;left:18px;top:-1px;width:22px;height:6px;border-radius:0 0 6px 6px;background:rgba(255,255,255,.35)}
+.k-move{background:var(--move)}.k-turn{background:var(--turn)}.k-loop{background:var(--loop)}.k-cond{background:var(--cond);color:#3b2f00}
+.blk small{display:block;font-size:11px;font-weight:400;opacity:.9}
+#prog{list-style:none;margin:0;padding:8px;min-height:64px;border:2px dashed #cdd5ee;border-radius:12px;background:#fafbff;display:flex;flex-direction:column;gap:5px}
+#prog:empty::before{content:"ここに命令が並ぶよ（上のブロックをタップ）";color:var(--mut);font-size:13px;padding:12px 4px}
+#prog li{display:flex;align-items:stretch;gap:6px}
+#prog li .no{flex:none;width:22px;font-size:12px;color:var(--mut);display:flex;align-items:center;justify-content:flex-end}
+#prog li .blk{flex:1;min-width:0}
+#prog li.inloop .blk{margin-left:16px;width:calc(100% - 16px)}
+#prog li.inloop{position:relative}
+#prog li.inloop::after{content:"";position:absolute;left:29px;top:-5px;bottom:-5px;width:8px;background:var(--loop);border-radius:4px;opacity:.75}
+#prog .blk.run{outline:4px solid #fff;box-shadow:0 0 0 7px #ffe066,0 0 18px 6px rgba(255,200,0,.9);transform:scale(1.02);z-index:1}
+.edit{display:flex;gap:8px;margin-top:8px}
+.edit button{flex:1;padding:10px;font-size:14px;background:#eef2ff;box-shadow:0 3px 0 #c7d0ee}
+#msg{margin-top:8px;padding:9px 12px;border-radius:10px;background:#eef2ff;font-size:14px;line-height:1.5;min-height:42px}
+#msg.ng{background:#ffe4ea;color:#9f1239}
+#msg.ok{background:#dcfce7;color:#14532d}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.55);padding:10px}
+.panel{background:#fff;border:3px solid #ffd43b;border-radius:16px;padding:14px 16px;text-align:center;max-width:94%;box-shadow:0 8px 24px rgba(40,48,74,.2)}
+.panel h3{margin:0 0 4px;font-size:24px;color:#f08c00}
+.panel p{margin:4px 0;font-size:15px}
+.panel .pts{font-size:28px;font-weight:900;color:var(--ink)}
+.panel .neat{color:var(--ok);font-weight:900}
+.big{display:inline-block;margin:8px 4px 0;padding:10px 20px;font-size:16px;background:#ffd43b;box-shadow:0 4px 0 #e0a800}
+.sub{display:inline-block;margin:8px 4px 0;padding:10px 16px;font-size:14px;background:#eef2ff;box-shadow:0 4px 0 #c7d0ee}
+.screen{position:fixed;inset:0;z-index:10;background:linear-gradient(#fff7e0,#eaf1ff);overflow-y:auto;display:flex;align-items:center;justify-content:center;padding:16px}
+.screen .inner{max-width:460px;width:100%;text-align:center}
+.screen h2{font-size:clamp(28px,8vw,40px);color:#f08c00;margin:6px 0;letter-spacing:.08em;text-shadow:0 3px 0 #ffe8a8}
+.screen p{font-size:15px;line-height:1.7;margin:6px 0}
+.screen svg.hero{width:min(60vw,220px);height:auto}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px;background:#fff;border-radius:12px;overflow:hidden}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line)}
+th{background:#fff3c4;font-size:12px}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tfoot td{font-weight:900;font-size:16px}
+#confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#confetti i{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;animation:fall 1.8s ease-in forwards}
+@keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--r));opacity:.2}}
+#star.shine{animation:shine .6s ease-in-out 3}
+@keyframes shine{50%{transform:scale(1.35);filter:drop-shadow(0 0 10px #ffd000)}}
+#star{transform-box:fill-box;transform-origin:center}
+footer{font-size:11px;color:var(--mut);text-align:center;margin-top:6px}
+[hidden]{display:none!important}
+@media (max-width:360px){.blk{font-size:14px;padding:9px 8px 9px 11px}.info{font-size:12px}}
+@media (max-width:440px){.ov{padding:4px}.panel{padding:6px 10px 8px;border-width:2px}.panel h3{font-size:18px;margin:0}.panel p{font-size:13px;margin:1px 0}.panel .pts{font-size:20px}.big,.sub{margin-top:4px;padding:7px 12px;font-size:14px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1><svg viewBox="-50 -50 100 100" aria-hidden="true"><use href="#catArt"/></svg>ブロックねこ迷路</h1>
+  <section class="card">
+    <div class="info">
+      <span>ステージ <b id="iStage">1</b>/5</span>
+      <span>目安 <b id="iTarget">0</b>ブロック</span>
+      <span>使ったブロック <b id="iUsed">0</b></span>
+      <span>得点 <b id="iScore">—</b></span>
+    </div>
+    <div id="stageWrap">
+      <svg id="stage" viewBox="0 0 700 500" role="img" aria-label="迷路"></svg>
+      <div id="confetti"></div>
+      <div id="clear" class="ov" hidden><div class="panel">
+        <h3>クリア！</h3>
+        <p>使ったブロック <b id="cUsed">0</b>（目安 <span id="cTarget">0</span>）</p>
+        <p class="pts"><span id="cScore">0</span>点</p>
+        <p id="cNeat" class="neat" hidden>きれいに解けた！</p>
+        <button id="cAgain" class="sub">もう一度</button><button id="cNext" class="big">次のステージへ</button>
+      </div></div>
+    </div>
+    <div class="ctrl">
+      <button id="flag" aria-label="旗：実行する"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="3" height="27" rx="1.5" fill="#fff"/><path d="M8 5c5-3 9 3 17 0v12c-8 3-12-3-17 0z" fill="#fff"/></svg>実行</button>
+      <button id="reset">リセット</button>
+    </div>
+  </section>
+  <section class="card">
+    <h2>ブロック（タップで命令の最後に追加）</h2>
+    <div class="palette" id="palette"></div>
+    <h2>命令（タップで消す）</h2>
+    <ol id="prog"></ol>
+    <div class="edit"><button id="undo">1つ戻す</button><button id="clearAll">全部消す</button></div>
+    <div id="msg">ブロックをタップして命令を並べよう。旗を押すと、ネコが命令どおりに動くよ。</div>
+  </section>
+  <footer>ブロックねこ迷路 ／ MIT License ／ データの送信・保存はしません</footer>
+</div>
+
+<div id="title" class="screen"><div class="inner">
+  <svg class="hero" viewBox="-60 -55 120 100" aria-hidden="true"><use href="#catArt"/></svg>
+  <h2>ブロックねこ迷路</h2>
+  <p>命令ブロックを並べて、旗を押そう。<br>ネコが命令どおりに動いて、ゴールの星をめざすよ。<br>少ないブロックで解くほど高得点！</p>
+  <button id="start" class="big">スタート</button>
+</div></div>
+
+<div id="result" class="screen" hidden><div class="inner">
+  <svg class="hero" viewBox="-60 -55 120 100" aria-hidden="true"><use href="#catArt"/></svg>
+  <h2>ぜんぶクリア！</h2>
+  <table><thead><tr><th>ステージ</th><th>使ったブロック</th><th>目安</th><th>得点</th></tr></thead><tbody id="rBody"></tbody>
+  <tfoot><tr><td colspan="3">合計</td><td class="n" id="rTotal">0</td></tr></tfoot></table>
+  <p id="rNeat"></p>
+  <button id="again" class="big">はじめから遊ぶ</button>
+</div></div>
+
+<!-- 絵（自作）：右向きのオレンジのネコ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <g id="catArt">
+    <path d="M-26 8 C-46 4 -48 -18 -36 -26" fill="none" stroke="#a5520a" stroke-width="12" stroke-linecap="round"/>
+    <path d="M-26 8 C-46 4 -48 -18 -36 -26" fill="none" stroke="#ff9a1f" stroke-width="7" stroke-linecap="round"/>
+    <rect x="-22" y="16" width="9" height="16" rx="4.5" fill="#ff9a1f" stroke="#a5520a" stroke-width="2.5"/>
+    <rect x="8" y="16" width="9" height="16" rx="4.5" fill="#ff9a1f" stroke="#a5520a" stroke-width="2.5"/>
+    <ellipse cx="-4" cy="10" rx="27" ry="17" fill="#ff9a1f" stroke="#a5520a" stroke-width="3"/>
+    <ellipse cx="-2" cy="16" rx="16" ry="7" fill="#ffe2bd"/>
+    <path d="M-18 -4 q3 8 0 12 M-9 -6 q3 8 0 12" stroke="#d86f0c" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M6 -22 L10 -42 L22 -27 Z" fill="#ff9a1f" stroke="#a5520a" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M26 -28 L38 -42 L38 -21 Z" fill="#ff9a1f" stroke="#a5520a" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M11 -30 L13 -37 L18 -29 Z M30 -28 L35 -35 L35 -26 Z" fill="#ffb4c1"/>
+    <circle cx="22" cy="-10" r="20" fill="#ff9a1f" stroke="#a5520a" stroke-width="3"/>
+    <path d="M14 -26 q2 5 0 8 M22 -28 q2 5 0 8" stroke="#d86f0c" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="32" cy="-1" rx="11" ry="8" fill="#fff6ea"/>
+    <ellipse cx="18" cy="-12" rx="4.2" ry="5.6" fill="#2a1d14"/><ellipse cx="31" cy="-12" rx="4.2" ry="5.6" fill="#2a1d14"/>
+    <circle cx="19.4" cy="-14" r="1.6" fill="#fff"/><circle cx="32.4" cy="-14" r="1.6" fill="#fff"/>
+    <path d="M34 -4 l4 0 l-2 3 z" fill="#ff6b8a"/>
+    <path d="M36 -1 q-3 5 -7 2 M36 -1 q3 5 7 2" stroke="#2a1d14" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <path d="M40 -4 l12 -3 M40 0 l12 1 M24 -3 l-10 -2" stroke="#2a1d14" stroke-width="1.3" stroke-linecap="round"/>
+  </g>
+</defs></svg>
+
+<script>
+'use strict';
+(() => {
+const $ = (id) => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+// ---------- 命令ブロック ----------
+const BLOCKS = {
+  move: { label: '10歩進む', kind: 'move' },
+  right: { label: '右に90度回す', kind: 'turn' },
+  left: { label: '左に90度回す', kind: 'turn' },
+  forever: { label: 'ずっと繰り返す', kind: 'loop', note: 'この下の命令をくり返す' },
+  ifRight: { label: 'もし壁に触れたら右に90度回す', kind: 'cond' },
+  ifLeft: { label: 'もし壁に触れたら左に90度回す', kind: 'cond' },
+};
+const MAX_BLOCKS = 30, LIMIT = 300; // 実行する命令がこの数を超えたら止める
+// ---------- ステージ（#：壁、S：スタート、G：ゴール、外側も壁）。d は向き 0右 1下 2左 3上 ----------
+const STAGES = [
+  { name: 'まっすぐ進むだけ', d: 0, target: 4, map: ['#######', '#######', '#S...G#', '#######', '#######'] },
+  { name: '曲がる必要がある', d: 0, target: 8, map: ['#######', '#S..###', '###.###', '###..G#', '#######'] },
+  { name: '壁に触れたら曲がる', d: 0, target: 3, map: ['#######', '#S...##', '####.##', '#G...##', '#######'] },
+  { name: '繰り返すと短くなる階段', d: 0, target: 5, map: ['####.G#', '###..##', '##..###', '#..####', 'S.#####'] },
+  { name: '少し長めの迷路', d: 0, target: 5, map: ['S.....#', '#####.#', '#.....#', '#.#####', '#.....G'] },
+];
+for (const s of STAGES) { s.h = s.map.length; s.w = s.map[0].length; s.map.forEach((row, y) => { for (let x = 0; x < s.w; x++) { if (row[x] === 'S') { s.sx = x; s.sy = y; } if (row[x] === 'G') { s.gx = x; s.gy = y; } } }); }
+const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
+const wallAhead = (s, x, y, d) => { const nx = x + DX[d], ny = y + DY[d]; return nx < 0 || ny < 0 || nx >= s.w || ny >= s.h || s.map[ny][nx] === '#'; };
+
+// 命令を実行して、動きの記録と結末を返す（絵は動かさない）
+function run(s, prog) {
+  let x = s.sx, y = s.sy, d = s.d, count = 0;
+  const steps = [];
+  const f = prog.indexOf('forever');
+  const once = (f < 0 ? prog : prog.slice(0, f)).map((_, i) => i);
+  const loop = f < 0 ? null : prog.map((_, i) => i).slice(f + 1);
+  const exec = (i) => {
+    const b = prog[i]; count++;
+    if (b === 'move') {
+      if (wallAhead(s, x, y, d)) { steps.push({ i, a: 'bump', x, y, d }); return 'bump'; }
+      x += DX[d]; y += DY[d]; steps.push({ i, a: 'move', x, y, d });
+      if (x === s.gx && y === s.gy) return 'goal';
+    } else if (b === 'right' || b === 'left') { d = (d + (b === 'right' ? 1 : 3)) % 4; steps.push({ i, a: 'turn', x, y, d, dir: b === 'right' ? 1 : -1 }); }
+    else if (b === 'ifRight' || b === 'ifLeft') {
+      if (wallAhead(s, x, y, d)) { d = (d + (b === 'ifRight' ? 1 : 3)) % 4; steps.push({ i, a: 'turn', x, y, d, dir: b === 'ifRight' ? 1 : -1, cond: true }); }
+      else steps.push({ i, a: 'skip', x, y, d });
+    }
+    return null;
+  };
+  if (!prog.length) return { steps, end: 'empty' };
+  for (const i of once) { const r = exec(i); if (r) return { steps, end: r }; }
+  if (!loop) return { steps, end: 'end' };
+  const seen = new Set();
+  while (true) {
+    const key = x + ',' + y + ',' + d;
+    if (seen.has(key) || count > LIMIT) return { steps, end: 'endless' }; // 同じ場所・向きに戻った＝止まらない
+    seen.add(key);
+    count++; steps.push({ i: f, a: 'loop', x, y, d });
+    for (const i of loop) { const r = exec(i); if (r) return { steps, end: r }; }
+  }
+}
+const scoreOf = (used, target) => 100 + Math.max(0, 50 + 10 * (target - used));
+
+// ---------- 音（WebAudio で作る。使えなければ鳴らさない） ----------
+let AC = null;
+function unlock() { try { if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) AC = new C(); } if (AC && AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; } }
+function tone(f, d, o = {}) {
+  if (!AC) return;
+  try {
+    const t = AC.currentTime + (o.at || 0), osc = AC.createOscillator(), g = AC.createGain();
+    osc.type = o.type || 'triangle'; osc.frequency.setValueAtTime(f, t); if (o.f2) osc.frequency.exponentialRampToValueAtTime(o.f2, t + d);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(o.v || .15, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    osc.connect(g); g.connect(AC.destination); osc.start(t); osc.stop(t + d + .03);
+  } catch (e) {}
+}
+const SFX = {
+  add() { tone(660, .07, { type: 'square', v: .06 }); tone(880, .08, { type: 'square', v: .05, at: .04 }); },
+  del() { tone(440, .09, { type: 'square', v: .06, f2: 260 }); },
+  flag() { tone(523, .1, { v: .14 }); tone(784, .14, { v: .14, at: .08 }); },
+  step() { tone(300, .06, { type: 'sine', v: .12, f2: 420 }); },
+  turn() { tone(520, .09, { type: 'sine', v: .1, f2: 700 }); },
+  skip() { tone(900, .03, { type: 'sine', v: .04 }); },
+  bump() { tone(140, .25, { type: 'sawtooth', v: .14, f2: 70 }); },
+  clear() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .22, { v: .14, at: i * .09 })); },
+  fail() { tone(392, .18, { v: .12 }); tone(311, .3, { v: .12, at: .16 }); },
+};
+
+// ---------- 状態 ----------
+const S = { stage: 0, prog: [], running: false, token: 0, best: [], used: [], cat: { x: 0, y: 0, a: 0, hop: 0, shake: 0 } };
+const C = 100; // マスの大きさ（SVG の単位）
+
+// ---------- ステージの絵 ----------
+let catEl = null, starEl = null;
+function drawStage() {
+  const s = STAGES[S.stage], svg = $('stage');
+  svg.setAttribute('viewBox', `0 0 ${s.w * C} ${s.h * C}`);
+  svg.innerHTML = '';
+  const el = (tag, at, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); parent.appendChild(e); return e; };
+  el('rect', { x: 0, y: 0, width: s.w * C, height: s.h * C, fill: '#fff8dc' });
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    const ch = s.map[y][x];
+    if (ch === '#') {
+      el('rect', { x: x * C + 2, y: y * C + 2, width: C - 4, height: C - 4, rx: 12, fill: '#4b5d8a' });
+      el('rect', { x: x * C + 2, y: y * C + 2, width: C - 4, height: 14, rx: 7, fill: '#6377a8' });
+      el('path', { d: `M${x * C + 6} ${y * C + 50}h${C - 12}M${x * C + 6} ${y * C + 76}h${C - 12}M${x * C + 50} ${y * C + 24}v26M${x * C + 30} ${y * C + 50}v26M${x * C + 70} ${y * C + 50}v26`, stroke: '#3a4a72', 'stroke-width': 3 });
+    } else {
+      el('rect', { x: x * C + 3, y: y * C + 3, width: C - 6, height: C - 6, rx: 10, fill: (x + y) % 2 ? '#fff3c4' : '#ffefb0' });
+    }
+  }
+  // スタートの印
+  el('circle', { cx: s.sx * C + C / 2, cy: s.sy * C + C / 2, r: 36, fill: 'none', stroke: '#22c55e', 'stroke-width': 4, 'stroke-dasharray': '8 7' });
+  // ゴールの星
+  const g = el('g', { transform: `translate(${s.gx * C + C / 2},${s.gy * C + C / 2})` });
+  const pts = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 17 : 38, a = -Math.PI / 2 + i * Math.PI / 5; pts.push((Math.cos(a) * r).toFixed(1) + ',' + (Math.sin(a) * r).toFixed(1)); }
+  starEl = el('polygon', { id: 'star', points: pts.join(' '), fill: '#ffd43b', stroke: '#e0a800', 'stroke-width': 4, 'stroke-linejoin': 'round' }, g);
+  // ネコ
+  catEl = el('g', {}); const u = el('use', { href: '#catArt' }, catEl); u.setAttribute('transform', 'scale(1.05)');
+  S.cat = { x: s.sx, y: s.sy, a: s.d * 90, hop: 0, shake: 0 };
+  placeCat();
+}
+function placeCat() {
+  const c = S.cat, n = ((c.a % 360) + 360) % 360, flip = n > 90 && n < 270;
+  const rot = flip ? n - 180 : n;
+  const sx = c.shake ? Math.sin(performance.now() / 18) * c.shake : 0;
+  catEl.setAttribute('transform', `translate(${c.x * C + C / 2 + sx},${c.y * C + C / 2 - c.hop}) rotate(${rot}) scale(${flip ? -1 : 1},1)`);
+}
+
+// ---------- 画面 ----------
+function hudUpdate() {
+  const s = STAGES[S.stage];
+  $('iStage').textContent = S.stage + 1; $('iTarget').textContent = s.target; $('iUsed').textContent = S.prog.length;
+  $('iScore').textContent = S.best[S.stage] != null ? S.best[S.stage] + '点' : '—';
+}
+function paletteBuild() {
+  const p = $('palette');
+  for (const [id, b] of Object.entries(BLOCKS)) {
+    const bt = document.createElement('button'); bt.className = 'blk k-' + b.kind; bt.dataset.b = id;
+    bt.innerHTML = b.label + (b.note ? `<small>${b.note}</small>` : '');
+    bt.addEventListener('click', () => addBlock(id)); p.appendChild(bt);
+  }
+}
+function progBuild() {
+  const ol = $('prog'); ol.innerHTML = '';
+  const f = S.prog.indexOf('forever');
+  S.prog.forEach((id, i) => {
+    const b = BLOCKS[id], li = document.createElement('li'); if (f >= 0 && i > f) li.className = 'inloop';
+    const bt = document.createElement('button'); bt.className = 'blk k-' + b.kind; bt.dataset.i = i;
+    bt.innerHTML = b.label + (b.note ? `<small>${b.note}</small>` : ''); bt.setAttribute('aria-label', `${i + 1}番目：${b.label}（タップで消す）`);
+    bt.addEventListener('click', () => removeBlock(i));
+    li.innerHTML = `<span class="no">${i + 1}</span>`; li.appendChild(bt); ol.appendChild(li);
+  });
+  hudUpdate(); lockUi();
+}
+function say(text, cls) { const m = $('msg'); m.textContent = text; m.className = cls || ''; }
+function lockUi() {
+  const r = S.running;
+  document.querySelectorAll('#palette button,#prog button').forEach((b) => { b.disabled = r; });
+  $('undo').disabled = r || !S.prog.length; $('clearAll').disabled = r || !S.prog.length; $('flag').disabled = r;
+}
+function addBlock(id) {
+  unlock(); if (S.running) return;
+  if (id === 'forever' && S.prog.includes('forever')) { say('「ずっと繰り返す」は1つだけ置けるよ。', 'ng'); return; }
+  if (S.prog.length >= MAX_BLOCKS) { say(`ブロックは${MAX_BLOCKS}個までだよ。`, 'ng'); return; }
+  S.prog.push(id); SFX.add(); toStart(); progBuild(); say(`「${BLOCKS[id].label}」を追加したよ（${S.prog.length}個）。`);
+}
+function removeBlock(i) { if (S.running) return; const b = S.prog.splice(i, 1)[0]; SFX.del(); toStart(); progBuild(); say(`${i + 1}番目の「${BLOCKS[b].label}」を消したよ。`); }
+function toStart() { if (!catEl) return; const s = STAGES[S.stage]; S.cat = { x: s.sx, y: s.sy, a: s.d * 90, hop: 0, shake: 0 }; placeCat(); starEl.classList.remove('shine'); }
+function mark(i) { document.querySelectorAll('#prog .blk.run').forEach((b) => b.classList.remove('run')); if (i != null) { const b = document.querySelector(`#prog .blk[data-i="${i}"]`); if (b) { b.classList.add('run'); b.scrollIntoView({ block: 'nearest' }); } } }
+
+// ---------- 実行のアニメーション ----------
+function tween(ms, fn) {
+  const tk = S.token;
+  return new Promise((res) => {
+    const t0 = performance.now();
+    const fr = (t) => { if (tk !== S.token) return res(false); const p = Math.min(1, (t - t0) / ms); fn(p); placeCat(); if (p < 1) requestAnimationFrame(fr); else res(true); };
+    requestAnimationFrame(fr);
+  });
+}
+async function go() {
+  unlock(); if (S.running) return;
+  const s = STAGES[S.stage];
+  if (!S.prog.length) { say('ブロックを1つ以上並べてから、旗を押してね。', 'ng'); return; }
+  toStart(); S.running = true; S.token++; lockUi(); $('clear').hidden = true;
+  const res = run(s, S.prog);
+  say('実行中…');
+  SFX.flag();
+  if (!(await tween(380, (p) => { S.cat.hop = Math.sin(Math.PI * p) * 22; }))) return; // 少し跳ねて動き出す
+  let n = 0;
+  for (const st of res.steps) {
+    mark(st.i); n++;
+    const fast = n > 40, c = S.cat;
+    if (st.a === 'move') { const x0 = c.x, y0 = c.y; SFX.step(); if (!(await tween(fast ? 110 : 300, (p) => { c.x = x0 + (st.x - x0) * p; c.y = y0 + (st.y - y0) * p; c.hop = Math.sin(Math.PI * p) * 6; }))) return; }
+    else if (st.a === 'turn') { const a0 = c.a; SFX.turn(); if (!(await tween(fast ? 100 : 260, (p) => { c.a = a0 + 90 * st.dir * p; }))) return; }
+    else if (st.a === 'bump') { const x0 = c.x, y0 = c.y; SFX.bump(); if (!(await tween(160, (p) => { const k = Math.sin(Math.PI * p) * .22; c.x = x0 + DX[st.d] * k; c.y = y0 + DY[st.d] * k; }))) return; if (!(await tween(420, (p) => { c.shake = 6 * (1 - p); }))) return; c.shake = 0; }
+    else if (st.a === 'skip') { SFX.skip(); if (!(await tween(fast ? 60 : 200, () => {}))) return; }
+    else if (st.a === 'loop') { if (!(await tween(fast ? 40 : 130, () => {}))) return; }
+  }
+  S.running = false; lockUi();
+  const used = S.prog.length;
+  if (res.end === 'goal') {
+    mark(null);
+    const sc = scoreOf(used, s.target); S.best[S.stage] = Math.max(S.best[S.stage] || 0, sc); if (S.best[S.stage] === sc) S.used[S.stage] = used;
+    hudUpdate(); SFX.clear(); starEl.classList.add('shine'); confetti();
+    const neat = used <= s.target;
+    say(`ゴール！ ${used}ブロックでクリア。${neat ? 'きれいに解けた！' : '目安より少ないブロックでも解けるかも？'}`, 'ok');
+    $('cUsed').textContent = used; $('cTarget').textContent = s.target; $('cScore').textContent = sc; $('cNeat').hidden = !neat;
+    $('cNext').textContent = S.stage === STAGES.length - 1 ? '結果を見る' : '次のステージへ';
+    setTimeout(() => { if (!S.running) $('clear').hidden = false; }, 700);
+    return;
+  }
+  SFX.fail();
+  const last = res.steps[res.steps.length - 1];
+  if (res.end === 'bump') say(`壁にぶつかって止まったよ（${last.i + 1}番目の「${BLOCKS[S.prog[last.i]].label}」）。命令を直して、もう一度旗を押してね。`, 'ng');
+  else if (res.end === 'endless') { mark(null); say('止まらないみたい。命令を見直してね', 'ng'); }
+  else { mark(null); say('命令が最後まで終わったけど、ゴールに着かなかったよ。ブロックを足してみよう。', 'ng'); }
+}
+function stop() { S.token++; S.running = false; mark(null); toStart(); lockUi(); }
+function confetti() {
+  const box = $('confetti'), cols = ['#ff6b6b', '#ffd43b', '#4dabf7', '#69db7c', '#b197fc', '#ff922b'];
+  for (let i = 0; i < 60; i++) {
+    const e = document.createElement('i'); e.style.left = Math.random() * 100 + '%'; e.style.background = cols[i % cols.length];
+    e.style.setProperty('--dx', (Math.random() * 160 - 80) + 'px'); e.style.setProperty('--r', (Math.random() * 720 - 360) + 'deg');
+    e.style.animationDelay = Math.random() * .4 + 's'; e.style.animationDuration = 1.4 + Math.random() * .9 + 's';
+    box.appendChild(e); setTimeout(() => e.remove(), 2800);
+  }
+}
+function load(i) { stop(); S.stage = i; S.prog = []; $('clear').hidden = true; drawStage(); progBuild(); say(`ステージ${i + 1}「${STAGES[i].name}」。目安は${STAGES[i].target}ブロック。ブロックを並べて旗を押そう。`); }
+function showResult() {
+  const tb = $('rBody'); tb.innerHTML = ''; let total = 0, neat = 0;
+  STAGES.forEach((s, i) => { const sc = S.best[i] || 0; total += sc; if (S.used[i] <= s.target) neat++; tb.insertAdjacentHTML('beforeend', `<tr><td>${i + 1}. ${s.name}</td><td class="n">${S.used[i] ?? '—'}</td><td class="n">${s.target}</td><td class="n">${sc}</td></tr>`); });
+  $('rTotal').textContent = total + '点'; $('rNeat').textContent = `きれいに解けたステージ：${neat} / ${STAGES.length}`;
+  $('result').hidden = false; SFX.clear();
+}
+
+// ---------- ボタン ----------
+$('flag').addEventListener('click', go);
+$('reset').addEventListener('click', () => { stop(); $('clear').hidden = true; say('ネコをスタートに戻したよ。'); });
+$('undo').addEventListener('click', () => { if (S.running || !S.prog.length) return; const b = S.prog.pop(); SFX.del(); toStart(); progBuild(); say(`最後の「${BLOCKS[b].label}」を戻したよ。`); });
+$('clearAll').addEventListener('click', () => { if (S.running || !S.prog.length) return; S.prog = []; SFX.del(); toStart(); progBuild(); say('命令を全部消したよ。'); });
+$('cAgain').addEventListener('click', () => { $('clear').hidden = true; toStart(); say('命令を直して、もっと少ないブロックで解いてみよう。'); });
+$('cNext').addEventListener('click', () => { $('clear').hidden = true; if (S.stage < STAGES.length - 1) load(S.stage + 1); else showResult(); });
+$('start').addEventListener('click', () => { unlock(); $('title').hidden = true; SFX.flag(); });
+$('again').addEventListener('click', () => { S.best = []; S.used = []; $('result').hidden = true; load(0); });
+paletteBuild(); load(0);
+window.nekoMeiro = { STAGES, BLOCKS, run, scoreOf, S, load, audio: () => AC && AC.state };
+})();
+</script>
+</body>
+</html>
